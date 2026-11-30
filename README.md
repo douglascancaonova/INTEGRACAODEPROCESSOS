@@ -19,9 +19,9 @@ Baixe o arquivo index.html e abra-o em um navegador atualizado. Os projetos fica
 
 ## Acesso e privacidade
 
-A tela de senha é uma barreira básica de conveniência no próprio navegador. Como esta aplicação é um HTML estático e o repositório é público, ela não oferece autenticação segura: o código pode ser inspecionado ou contornado. Não use essa tela para proteger informações confidenciais. Para controle de acesso real, é necessário hospedar a aplicação com autenticação no servidor e manter o repositório privado quando apropriado.
+A tela de senha é uma barreira básica de conveniência no próprio navegador. Como esta aplicação é um HTML estático, ela não oferece autenticação segura: alguém com acesso ao arquivo pode inspecionar ou contornar a verificação. Não use essa tela para proteger informações confidenciais. Para controle de acesso real, é necessário autenticar usuários em um servidor.
 
-Os dados dos projetos permanecem no armazenamento local do navegador; não são enviados automaticamente ao GitHub.
+O repositório é privado. Os dados dos projetos permanecem no armazenamento local do navegador; não são enviados automaticamente ao GitHub.
 
 ## E-mail
 

@@ -262,7 +262,7 @@ const topics=[
 ];
 let projects=[],current=null,legacyProjects=[],currentSession=null,supabaseClient=null,cloudReady=false,saveTimer=null,recoveryMode=false;
 try{const old=JSON.parse(localStorage.getItem("cancaoNovaProjetos")||localStorage.getItem("salguodProjetos")||"[]");legacyProjects=Array.isArray(old)?old:[]}catch(e){legacyProjects=[]}
-const SUPABASE_URL="https://khjcmtxidemngbwvyjbo.supabase.co";
+const SUPABASE_URL="https://khjcmtxidemngbwvjybo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_AUU7awhfF0J3TkaOXTT4RA_rnPZptuV";
 const $=id=>document.getElementById(id);
 function setLoginMessage(text){const el=$("loginMessage");if(el)el.textContent=text||""}

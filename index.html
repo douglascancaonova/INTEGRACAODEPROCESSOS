@@ -2026,7 +2026,7 @@ function exportPDF(){
  .auth-card{padding:18px 13px}
 }
 </style>
-</head><body><header><div class="report-brand"><img src="${exportLogo}" alt="Canção Nova — Sistema de Comunicação"><div class="report-brand-title">INTEGRAÇÃO DE PROCESSOS<small>PLANEJAMENTO E GESTÃO</small></div></div><h1>Canção Nova Projetos</h1><div>${escHtml(current.name)}</div><p><b>Objetivo geral:</b> ${escHtml(current.goal||"Não informado")}</p><p><b>Responsável geral:</b> ${escHtml(current.owner||"Não definido")} &nbsp; <b>Prazo:</b> ${escHtml(current.date||"Não definido")}</p><p><b>Custo estimado:</b> ${money(current.cost)}</p></header>${sectionHtml}${riskHtml}<script>window.onload=()=>window.print();<\/script></body></html>`);
+</head><body><header><div class="report-brand"><img src="${exportLogo}" alt="Canção Nova — Sistema de Comunicação"><div class="report-brand-title">INTEGRAÇÃO DE PROCESSOS<small>PLANEJAMENTO E GESTÃO</small></div></div><h1>Canção Nova Projetos</h1><div>${escHtml(current.name)}</div><p><b>Objetivo geral:</b> ${escHtml(current.goal||"Não informado")}</p><p><b>Responsável geral:</b> ${escHtml(current.owner||"Não definido")} &nbsp; <b>Prazo:</b> ${escHtml(formatExportDate(current.date)||"Não definido")}</p><p><b>Custo estimado:</b> ${money(current.cost)}</p></header>${sectionHtml}${riskHtml}<script>window.onload=()=>window.print();<\/script></body></html>`);
  w.document.close();
  $("saveMsg").textContent="Documento preparado para impressão. Escolha “Salvar como PDF” no destino da impressão.";
 }
@@ -2034,42 +2034,50 @@ async function exportDOCX(){
  saveProject();
  const data=getExportData(),safe=safeProjectName();
  if(!window.docx){
-  try{await new Promise((resolve,reject)=>{let sc=document.createElement("script");sc.src="https://unpkg.com/docx@8.5.0/build/index.umd.js";sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc)})}
+  try{await new Promise((resolve,reject)=>{const sc=document.createElement("script");sc.src="https://unpkg.com/docx@8.5.0/build/index.umd.js";sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc)})}
   catch(e){alert("Não foi possível carregar o gerador DOCX. Verifique a conexão com a internet e tente novamente.");return}
  }
  if(!window.docx){alert("O gerador DOCX não ficou disponível neste navegador.");return}
  const {Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun}=window.docx;
  const logoSource=document.querySelector(".brand-logo")?.src||"";
  const logoBytes=logoSource.startsWith("data:image/png;base64,")?Uint8Array.from(atob(logoSource.split(",")[1]),c=>c.charCodeAt(0)):null;
- const children=[
-  ...(logoBytes?[new Paragraph({children:[new ImageRun({type:"png",data:logoBytes,transformation:{width:220,height:65}})]})]:[new Paragraph({text:"Canção Nova — Sistema de Comunicação",heading:HeadingLevel.HEADING_1})]),
-  new Paragraph({text:"INTEGRAÇÃO DE PROCESSOS — PLANEJAMENTO E GESTÃO"}),
-  new Paragraph({text:"Canção Nova Projetos",heading:HeadingLevel.TITLE}),
-  new Paragraph({children:[new TextRun({text:"Projeto: ",bold:true}),new TextRun(current.name)]}),
-  new Paragraph({children:[new TextRun({text:"Objetivo geral: ",bold:true}),new TextRun(current.goal||"Não informado")]}),
-  new Paragraph({children:[new TextRun({text:"Responsável geral: ",bold:true}),new TextRun(current.owner||"Não definido"),new TextRun({text:"   Prazo: ",bold:true}),new TextRun(formatExportDate(current.date)||"Não definido")]}),
-  new Paragraph({children:[new TextRun({text:"Custo estimado: ",bold:true}),new TextRun(money(current.cost))]}),
-  new Paragraph({text:"Planejamento",heading:HeadingLevel.HEADING_1})
- ];
+ const bodyRun=(text,opts={})=>new TextRun({text:String(text??""),font:"Arial",size:22,color:"26364D",...opts});
+ const para=(children,opts={})=>new Paragraph({children,spacing:{before:0,after:105,line:300},...opts});
+ const labelLine=(label,value)=>para([bodyRun(label,{bold:true}),bodyRun(value||"Não informado")]);
+ const heading=(text,level=HeadingLevel.HEADING_2)=>para([bodyRun(text,{bold:true,size:level===HeadingLevel.HEADING_1?30:26,color:"155E9A"})],{heading:level,spacing:{before:level===HeadingLevel.HEADING_1?300:220,after:110,keepNext:true}});
+ const children=[];
+ if(logoBytes)children.push(new Paragraph({children:[new ImageRun({type:"png",data:logoBytes,transformation:{width:180,height:53}})],spacing:{before:0,after:150}}));
+ else children.push(para([bodyRun("Canção Nova — Sistema de Comunicação",{bold:true,size:24,color:"0877B9"})],{spacing:{before:0,after:120}}));
+ children.push(para([bodyRun("INTEGRAÇÃO DE PROCESSOS — PLANEJAMENTO E GESTÃO",{bold:true,size:20,color:"60758F"})],{spacing:{before:0,after:65}}));
+ children.push(para([bodyRun("Canção Nova Projetos",{bold:true,size:34,color:"263B91"})],{spacing:{before:0,after:180}}));
+ children.push(labelLine("Projeto: ",current.name));
+ children.push(labelLine("Objetivo geral: ",current.goal||"Não informado"));
+ children.push(labelLine("Responsável geral: ",current.owner||"Não definido"));
+ children.push(labelLine("Prazo do projeto: ",formatExportDate(current.date)||"Não definido"));
+ children.push(labelLine("Custo estimado: ",money(current.cost)));
+ children.push(heading("Planejamento",HeadingLevel.HEADING_1));
  data.sections.forEach(s=>{
-  children.push(new Paragraph({text:s.area,heading:HeadingLevel.HEADING_2}));
-  children.push(new Paragraph({text:s.guidance}));
-  children.push(new Paragraph({children:[new TextRun({text:"Informações: ",bold:true}),new TextRun(s.text||"Não informado")]}));
-  children.push(new Paragraph({children:[new TextRun({text:"Responsável: ",bold:true}),new TextRun(s.owner||"Não definido"),new TextRun({text:"   Status: ",bold:true}),new TextRun(s.status),new TextRun({text:"   Prazo: ",bold:true}),new TextRun(formatExportDate(s.date)||"Não definido")]}));
-  if(s.link)children.push(new Paragraph({children:[new TextRun({text:"Link: ",bold:true}),new TextRun(s.link)]}));
+  children.push(heading(s.area));
+  if(s.guidance)children.push(para([bodyRun(s.guidance,{italic:true,color:"5D6B7D",size:21})],{spacing:{before:0,after:95}}));
+  children.push(labelLine("Informações: ",s.text||"Não informado"));
+  children.push(labelLine("Responsável: ",s.owner||"Não definido"));
+  children.push(labelLine("Status: ",s.status||"Não iniciado"));
+  children.push(labelLine("Prazo: ",formatExportDate(s.date)||"Não definido"));
+  if(s.link)children.push(labelLine("Link: ",s.link));
+  children.push(para([bodyRun(" ")],{spacing:{before:0,after:90}}));
  });
  if(data.risks.length){
-  children.push(new Paragraph({text:"Plano de Risco — Registros",heading:HeadingLevel.HEADING_1}));
+  children.push(heading("Plano de risco — registros",HeadingLevel.HEADING_1));
   data.risks.forEach((r,i)=>{
-   children.push(new Paragraph({text:`Risco ${i+1}: ${r.name||"Sem título"}`,heading:HeadingLevel.HEADING_2}));
-   children.push(new Paragraph({children:[new TextRun({text:"Descrição: ",bold:true}),new TextRun(r.description||"—")]}));
-   children.push(new Paragraph({children:[new TextRun({text:"Plano preventivo: ",bold:true}),new TextRun(r.prevention||"—")]}));
-   children.push(new Paragraph({children:[new TextRun({text:"Plano de contingência: ",bold:true}),new TextRun(r.contingency||"—")]}));
-   children.push(new Paragraph({children:[new TextRun({text:"Responsável: ",bold:true}),new TextRun(r.owner||"—"),new TextRun({text:"   Status: ",bold:true}),new TextRun(r.status||"Não iniciado")]}));
+   children.push(heading("Risco "+(i+1)+": "+(r.name||"Sem título")));
+   children.push(labelLine("Descrição: ",r.description||"—"));
+   children.push(labelLine("Plano preventivo: ",r.prevention||"—"));
+   children.push(labelLine("Plano de contingência: ",r.contingency||"—"));
+   children.push(labelLine("Responsável: ",(r.owner||"—")+"   |   Status: "+(r.status||"Não iniciado")));
   });
  }
  try{
-  const doc=new Document({sections:[{properties:{},children}]});
+  const doc=new Document({styles:{default:{document:{run:{font:"Arial",size:22,color:"26364D"},paragraph:{spacing:{after:105,line:300}}}}},sections:[{properties:{page:{margin:{top:900,right:1050,bottom:900,left:1050}}},children}]});
   const blob=await Packer.toBlob(doc);
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=safe+"-planejamento.docx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
   $("saveMsg").textContent="Documento Word gerado.";

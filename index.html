@@ -730,7 +730,37 @@ function goToLogin(){const url=readSettings().loginUrl||"";if(!/^https?:\/\//i.t
 function openSettings(){if(current&&!$("editor").classList.contains("hidden"))saveProject();hideViews();$("settings").classList.remove("hidden");$("settingsMsg").textContent="";refreshStorageUsage()}
 function exportAllJson(){if(current&&!$("editor").classList.contains("hidden"))saveProject();const data={format:"cancao-nova-projetos",schemaVersion:2,exportedAt:new Date().toISOString(),projects};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="cancao-nova-projetos.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);$("settingsMsg").textContent="Arquivo JSON exportado."}
 function sendStageEmail(index){if(!current)return;saveProject();const s=current.sections[index],email=(s.ownerEmail||"").trim();if(!email){alert("Cadastre o e-mail do responsável desta etapa antes de preparar a mensagem.");return}const lines=["Olá "+(s.owner||"")+"!","", "Segue uma atualização do projeto "+current.name+".","Etapa: "+topics[index][0],"Status atual: "+(s.status||"Não iniciado"),"Prazo: "+(s.date||current.date||"Não informado"),"","Informações da etapa:",s.text||"Sem novas informações registradas.","","Link do arquivo ou documento:",s.fileLink||"Não informado","", "Esta mensagem foi preparada pelo sistema Canção Nova Projetos."];const subject=encodeURIComponent("Atualização — "+current.name+" — "+topics[index][0]),body=encodeURIComponent(lines.join("\n"));window.open("mailto:"+encodeURIComponent(email)+"?subject="+subject+"&body="+body,"_blank")}
-function sendProjectSummaryEmail(){if(!current)return;saveProject();const sources=[current.email,...(current.areas||[]).map(a=>a.email),...(current.sections||[]).map(s=>s.ownerEmail)],recipients=[...new Set(sources.flatMap(v=>String(v||"").split(/[;,\s]+/)).map(x=>x.trim()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))];if(!recipients.length){alert("Cadastre ao menos um e-mail geral, de área ou de responsável para preparar o resumo.");return}const lines=["Resumo do projeto: "+current.name,"Objetivo: "+(current.goal||"Não informado"),"Responsável geral: "+(current.owner||"Não informado"),"E-mail geral: "+(current.email||"Não informado"),"Prazo principal: "+(current.date||"Não informado"),"Endereço: "+[current.address,current.neighborhood,current.postalCode].filter(Boolean).join(", "),"","ETAPAS DO PROJETO",...topics.map((t,i)=>{const s=current.sections[i]||{};return [t[0],"Status: "+(s.status||"Não iniciado"),"Responsável: "+(s.owner||"Não informado"),"Prazo: "+(s.date||"Não informado"),"Informações: "+(s.text||"Não informado"),"Link: "+(s.fileLink||"Não informado")].join("\n")}),"","ÁREAS ENVOLVIDAS",...(current.areas||[]).map(a=>[a.sector||"Área",a.name||"",a.email||"",a.notes||""].filter(Boolean).join(" — ")),"","Orçamento total previsto: "+money(current.cost||0),"","Mensagem preparada no sistema Canção Nova Projetos."];const subject=encodeURIComponent("Resumo do projeto: "+current.name),body=encodeURIComponent(lines.join("\n"));window.open("mailto:"+recipients.map(encodeURIComponent).join(",")+"?subject="+subject+"&body="+body,"_blank")}
+function sendProjectSummaryEmail(){
+ if(!current)return;
+ saveProject();
+ const to=String(current.email||"").trim();
+ if(!to||!to.includes("@")||!to.slice(to.indexOf("@")).includes(".")){alert("Preencha um e-mail válido para o responsável geral antes de preparar o resumo.");return}
+ const cc=[...new Set((current.areas||[]).flatMap(a=>String(a.email||"").split(/[;,]/)).map(e=>e.trim()).filter(e=>e&&e.includes("@")&&e.slice(e.indexOf("@")).includes(".")&&e.toLowerCase()!==to.toLowerCase()))];
+ const lines=[
+  "RESUMO DO PROJETO",
+  current.name||"Projeto sem nome",
+  "",
+  "INFORMAÇÕES GERAIS",
+  "Objetivo: "+(current.goal||"Não informado"),
+  "Responsável geral: "+(current.owner||"Não informado"),
+  "Prazo principal: "+(formatExportDate(current.date)||"Não informado"),
+  "Endereço: "+[current.address,current.neighborhood,current.postalCode].filter(Boolean).join(", "),
+  "",
+  "ETAPAS DO PROJETO",
+  ...topics.map((t,i)=>{const s=(current.sections||[])[i]||{};return [(i+1)+". "+t[0],"Status: "+(s.status||"Não iniciado"),"Responsável: "+(s.owner||"Não informado"),"Prazo: "+(formatExportDate(s.date)||"Não informado"),"Informações: "+(s.text||"Não informado"),"Link: "+(s.fileLink||"Não informado")].join("\r\n")}),
+  "",
+  "ÁREAS ENVOLVIDAS",
+  ...((current.areas||[]).length?(current.areas||[]).map(a=>["• "+(a.sector||"Área"),a.name?"Contato: "+a.name:"",a.email?"E-mail: "+a.email:"",a.notes?"Observações: "+a.notes:""].filter(Boolean).join("\r\n")):["Nenhuma área cadastrada."]),
+  "",
+  "Orçamento total previsto: "+money(current.cost||0),
+  "",
+  "Mensagem preparada pelo sistema Canção Nova Projetos."
+ ];
+ const query=["subject="+encodeURIComponent("Resumo do projeto: "+(current.name||"Projeto")),"body="+encodeURIComponent(lines.join("\r\n\r\n"))];
+ if(cc.length)query.unshift("cc="+cc.map(encodeURIComponent).join(","));
+ window.open("mailto:"+encodeURIComponent(to)+"?"+query.join("&"),"_blank");
+}
+
 function importAllJson(file){const reader=new FileReader();reader.onload=async()=>{try{const parsed=JSON.parse(reader.result),incoming=Array.isArray(parsed)?parsed:parsed.projects;if(!Array.isArray(incoming)||incoming.some(p=>!p||typeof p!=="object"||!Array.isArray(p.sections)))throw new Error("Formato inválido");if(!confirm("Importar "+incoming.length+" projeto(s) para a nuvem? Projetos com o mesmo identificador serão atualizados."))return;incoming.forEach(p=>normalizeProject(p));const byId=new Map(projects.map((p,i)=>[String(p.id),i]));incoming.forEach(p=>{const index=byId.get(String(p.id));if(index===undefined){projects.push(p);byId.set(String(p.id),projects.length-1)}else projects[index]=p});await saveProjectsToCloud(incoming);renderHome();openSettings();$("settingsMsg").textContent="Importação concluída: "+incoming.length+" projeto(s) enviados para a nuvem.";await refreshStorageUsage(false)}catch(e){alert("Não foi possível importar: "+(e.message||"arquivo JSON inválido ou estrutura incompatível."));console.error(e)}};reader.readAsText(file)}
 function syncLdapMode(){const mode=$("authMode").value,show=mode==="ldap"||mode==="ldaps";$("ldapFields").classList.toggle("hidden",!show);if(show){$("ldapProtocol").value=mode;if(!$("ldapPort").value||$("ldapPort").value==="389"||$("ldapPort").value==="636")$("ldapPort").value=mode==="ldaps"?"636":"389"}}
 $("exportJson").onclick=exportAllJson;$("importJson").onclick=()=>$("importJsonFile").click();$("importJsonFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importAllJson(file);e.target.value=""});
@@ -747,16 +777,25 @@ function getExportData(){
  let risks=(current.sections[7]&&Array.isArray(current.sections[7].risks))?current.sections[7].risks:[];
  return {risks,sections:rows,areas:current.areas||[],finance:current.finance||{}};
 }
+function formatExportDate(value){
+ if(!value)return "";
+ const raw=String(value).trim();
+ const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+ if(iso)return iso[3]+"/"+iso[2]+"/"+iso[1].slice(-2);
+ const br=raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+ if(br)return br[1].padStart(2,"0")+"/"+br[2].padStart(2,"0")+"/"+br[3].slice(-2);
+ return raw;
+}
 function exportCSV(kind){
  saveProject();let safe=safeProjectName(),data=getExportData(),rows;
  if(kind==="standard"){
   rows=[["Projeto","Custo total (R$)","Objetivo geral","Responsável geral","Prazo principal","Área","Orientação da metodologia","Informações","Responsável da área","Status","Prazo da área","Link do arquivo"]];
-  data.sections.forEach(s=>rows.push([current.name,current.cost||0,current.goal,current.owner,current.date,s.area,s.guidance,s.text,s.owner,s.status,s.date,s.link]));
-  data.risks.forEach((r,i)=>rows.push([current.name,current.cost||0,current.goal,current.owner,current.date,"Plano de Risco — "+(r.name||"Risco "+(i+1)),"Registro de risco",r.description||"",r.owner||"",r.status||"Não iniciado","","Prevenção: "+(r.prevention||"")+" | Contingência: "+(r.contingency||"")]));
+  data.sections.forEach(s=>rows.push([current.name,current.cost||0,current.goal,current.owner,formatExportDate(current.date),s.area,s.guidance,s.text,s.owner,s.status,formatExportDate(s.date),s.link]));
+  data.risks.forEach((r,i)=>rows.push([current.name,current.cost||0,current.goal,current.owner,formatExportDate(current.date),"Plano de Risco — "+(r.name||"Risco "+(i+1)),"Registro de risco",r.description||"",r.owner||"",r.status||"Não iniciado","","Prevenção: "+(r.prevention||"")+" | Contingência: "+(r.contingency||"")]));
   download(safe+"-dados.csv",rows);
  }else{
   rows=[["Item","Projeto","Custo total (R$)","Área","Atividade","Descrição","Responsável","Status","Prazo","Link do arquivo"]];
-  data.sections.forEach(s=>rows.push([s.area,current.name,current.cost||0,s.area,s.area,s.text,s.owner,s.status,s.date,s.link]));
+  data.sections.forEach(s=>rows.push([s.area,current.name,current.cost||0,s.area,s.area,s.text,s.owner,s.status,formatExportDate(s.date),s.link]));
   data.risks.forEach((r,i)=>rows.push(["Risco "+(i+1),current.name,current.cost||0,"Plano de Risco",r.name||"Risco "+(i+1),"Descrição: "+(r.description||"")+" | Prevenção: "+(r.prevention||"")+" | Contingência: "+(r.contingency||""),r.owner||"",r.status||"Não iniciado","",""]));
   download(safe+"-monday.csv",rows);
  }
@@ -771,6 +810,7 @@ function exportSelected(){
 function exportFinancePDF(){
  saveProject();
  const f=current.finance;
+ const exportLogo=document.querySelector(".brand-logo")?.src||"";
  const categories=[{name:"Hospedagem",value:Number(f.lodging||0)},{name:"Transporte",value:Number(f.transport||0)},{name:"Despesas individuais",value:(f.individualExpenses||[]).reduce((n,x)=>n+Number(x.amount||0),0)},{name:"Despesas adicionais",value:(f.additionalExpenses||[]).reduce((n,x)=>n+Number(x.amount||0),0)}];
  const total=Number(current.cost||0);
  const paid=(f.payments||[]).filter(x=>x.status==="Pago").reduce((n,x)=>n+Number(x.amount||0),0);
@@ -785,20 +825,21 @@ function exportFinancePDF(){
  if(noCpf>0)analysis.push(`${noCpf} despesa(s) individual(is) com pessoa informada estão sem CPF cadastrado.`);
  const expenseRows=(f.individualExpenses||[]).map((x,i)=>`<tr><td>Individual ${i+1}</td><td>${esc(x.description||"—")}</td><td>${esc(x.person||"—")}</td><td>${esc(x.cpf||"—")}</td><td>${money(x.amount)}</td><td>${esc(x.notes||"—")}</td></tr>`).join("");
  const extraRows=(f.additionalExpenses||[]).map((x,i)=>`<tr><td>Adicional ${i+1}</td><td>${esc(x.description||"—")}</td><td>${esc(x.category||"—")}</td><td>${money(x.amount)}</td><td>${esc(x.notes||"—")}</td></tr>`).join("");
- const paymentRows=(f.payments||[]).map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.description||"—")}</td><td>${esc(x.method||"—")}${x.method==="Cartão de crédito"&&x.installments?` (${esc(x.installments)}x)`:""}</td><td>${esc(x.dueDate||"—")}</td><td>${esc(x.status||"Pendente")}</td><td>${esc(x.paidAt||"—")}</td><td>${money(x.amount)}</td><td>${esc(x.notes||"—")}</td></tr>`).join("");
+ const paymentRows=(f.payments||[]).map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.description||"—")}</td><td>${esc(x.method||"—")}${x.method==="Cartão de crédito"&&x.installments?` (${esc(x.installments)}x)`:""}</td><td>${esc(formatExportDate(x.dueDate)||"—")}</td><td>${esc(x.status||"Pendente")}</td><td>${esc(formatExportDate(x.paidAt)||"—")}</td><td>${money(x.amount)}</td><td>${esc(x.notes||"—")}</td></tr>`).join("");
  const w=window.open("","_blank");if(!w){alert("Permita a abertura da janela para gerar o PDF financeiro.");return}
- w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório financeiro — ${esc(current.name)}</title><style>body{font:14px Arial,sans-serif;color:#26344b;margin:32px}h1{color:#30318a;margin-bottom:4px}h2{font-size:17px;color:#344d70;border-bottom:1px solid #dfe5ef;padding-bottom:6px;margin-top:26px}.muted{color:#6b7890;font-size:12px}.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:18px 0}.tile{padding:13px;border:1px solid #dfe5ef;border-radius:8px;background:#f8f9ff}.tile b{display:block;font-size:17px;margin-top:5px}table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:11px}th,td{border:1px solid #dfe5ef;padding:7px;text-align:left;vertical-align:top}th{background:#f0f2fa}.analysis li{margin:8px 0;line-height:1.5}.print{position:fixed;right:20px;top:14px}@media print{body{margin:15mm}.print{display:none}}</style><style id="finance-tuning">.finance-module .module-heading{margin-bottom:8px}.finance-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;padding:0;border:1px solid #dfe5ee;border-radius:9px;background:#f5f7fa;color:#52647b;font-size:19px;line-height:1;box-shadow:none}.finance-toggle:hover{background:#edf1f8}.lodging-total-line{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:9px;background:#f7f8ff;color:#586782;font-size:12px}.lodging-total-line strong{color:#5148c8;font-size:16px}.finance-report-action{display:flex;justify-content:flex-end;margin-top:12px}@media(max-width:700px){.finance-report-action button{width:100%}}</style><style id="finance-stage-meta-style">.finance-stage-meta{margin:0 0 16px;padding:14px;border:1px solid #cfe8e2;border-radius:10px;background:#f4fbf9}.finance-stage-meta .section-hint{margin-top:0}.finance-stage-meta textarea{min-height:70px}</style></head><body><button class="print" onclick="window.print()">Salvar como PDF</button><h1>Relatório financeiro</h1><div class="muted">Projeto: ${esc(current.name)} · Gerado em ${new Date().toLocaleDateString("pt-BR")}</div><div class="summary"><div class="tile">Orçamento total previsto<b>${money(total)}</b></div><div class="tile">Hospedagem (${Number(f.lodgingPeople||0)} pessoa(s) × ${money(f.lodgingRate||0)})<b>${money(f.lodging||0)}</b></div><div class="tile">Transporte<b>${money(f.transport)}</b></div><div class="tile">Pagamentos pendentes<b>${money(pending)}</b></div></div><h2>Despesas por categoria</h2><table><thead><tr><th>Categoria</th><th>Valor</th><th>Participação</th></tr></thead><tbody>${categories.map(c=>`<tr><td>${c.name}</td><td>${money(c.value)}</td><td>${total?Math.round(c.value/total*100):0}%</td></tr>`).join("")}</tbody></table><h2>Análise financeira</h2><ul class="analysis">${analysis.map(a=>`<li>${a}</li>`).join("")}</ul>${expenseRows?`<h2>Despesas individuais</h2><table><thead><tr><th>#</th><th>Descrição</th><th>Pessoa</th><th>CPF</th><th>Valor</th><th>Observações</th></tr></thead><tbody>${expenseRows}</tbody></table>`:""}${extraRows?`<h2>Despesas adicionais</h2><table><thead><tr><th>#</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Observações</th></tr></thead><tbody>${extraRows}</tbody></table>`:""}${paymentRows?`<h2>Pagamentos</h2><table><thead><tr><th>#</th><th>Descrição/fornecedor</th><th>Forma / parcelas</th><th>Vencimento</th><th>Situação</th><th>Pago em</th><th>Valor</th><th>Observações</th></tr></thead><tbody>${paymentRows}</tbody></table>`:""}<p class="muted">Para baixar, escolha “Salvar como PDF” na janela de impressão.</p><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
+ w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório financeiro — ${esc(current.name)}</title><style>body{font:14px Arial,sans-serif;color:#26344b;margin:32px}.report-brand{display:flex;align-items:center;gap:18px;padding:0 0 14px;margin:0 0 18px;border-bottom:3px solid #2381b3}.report-brand img{display:block;width:210px;height:auto;max-height:62px;object-fit:contain}.report-brand strong{display:block;color:#302b85;font-size:17px;line-height:1.25}.report-brand span{display:block;margin-top:4px;color:#7d82a0;font-size:9px;letter-spacing:1px}h1{color:#30318a;margin-bottom:4px}h2{font-size:17px;color:#344d70;border-bottom:1px solid #dfe5ef;padding-bottom:6px;margin-top:26px}.muted{color:#6b7890;font-size:12px}.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:18px 0}.tile{padding:13px;border:1px solid #dfe5ef;border-radius:8px;background:#f8f9ff}.tile b{display:block;font-size:17px;margin-top:5px}table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:11px}th,td{border:1px solid #dfe5ef;padding:7px;text-align:left;vertical-align:top}th{background:#f0f2fa}.analysis li{margin:8px 0;line-height:1.5}.print{position:fixed;right:20px;top:14px}@media print{body{margin:15mm}.print{display:none}}</style><style id="finance-tuning">.finance-module .module-heading{margin-bottom:8px}.finance-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;padding:0;border:1px solid #dfe5ee;border-radius:9px;background:#f5f7fa;color:#52647b;font-size:19px;line-height:1;box-shadow:none}.finance-toggle:hover{background:#edf1f8}.lodging-total-line{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:9px;background:#f7f8ff;color:#586782;font-size:12px}.lodging-total-line strong{color:#5148c8;font-size:16px}.finance-report-action{display:flex;justify-content:flex-end;margin-top:12px}@media(max-width:700px){.finance-report-action button{width:100%}}</style><style id="finance-stage-meta-style">.finance-stage-meta{margin:0 0 16px;padding:14px;border:1px solid #cfe8e2;border-radius:10px;background:#f4fbf9}.finance-stage-meta .section-hint{margin-top:0}.finance-stage-meta textarea{min-height:70px}</style></head><body><button class="print" onclick="window.print()">Salvar como PDF</button><div class="report-brand"><img src="${exportLogo}" alt="Canção Nova — Sistema de Comunicação"><div><strong>INTEGRAÇÃO DE PROCESSOS</strong><span>PLANEJAMENTO E GESTÃO</span></div></div><h1>Relatório financeiro</h1><div class="muted">Projeto: ${esc(current.name)} · Gerado em ${formatExportDate(new Date().toLocaleDateString("pt-BR"))}</div><div class="summary"><div class="tile">Orçamento total previsto<b>${money(total)}</b></div><div class="tile">Hospedagem (${Number(f.lodgingPeople||0)} pessoa(s) × ${money(f.lodgingRate||0)})<b>${money(f.lodging||0)}</b></div><div class="tile">Transporte<b>${money(f.transport)}</b></div><div class="tile">Pagamentos pendentes<b>${money(pending)}</b></div></div><h2>Despesas por categoria</h2><table><thead><tr><th>Categoria</th><th>Valor</th><th>Participação</th></tr></thead><tbody>${categories.map(c=>`<tr><td>${c.name}</td><td>${money(c.value)}</td><td>${total?Math.round(c.value/total*100):0}%</td></tr>`).join("")}</tbody></table><h2>Análise financeira</h2><ul class="analysis">${analysis.map(a=>`<li>${a}</li>`).join("")}</ul>${expenseRows?`<h2>Despesas individuais</h2><table><thead><tr><th>#</th><th>Descrição</th><th>Pessoa</th><th>CPF</th><th>Valor</th><th>Observações</th></tr></thead><tbody>${expenseRows}</tbody></table>`:""}${extraRows?`<h2>Despesas adicionais</h2><table><thead><tr><th>#</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Observações</th></tr></thead><tbody>${extraRows}</tbody></table>`:""}${paymentRows?`<h2>Pagamentos</h2><table><thead><tr><th>#</th><th>Descrição/fornecedor</th><th>Forma / parcelas</th><th>Vencimento</th><th>Situação</th><th>Pago em</th><th>Valor</th><th>Observações</th></tr></thead><tbody>${paymentRows}</tbody></table>`:""}<p class="muted">Para baixar, escolha “Salvar como PDF” na janela de impressão.</p><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
  w.document.close();$("saveMsg").textContent="Relatório financeiro preparado para salvar como PDF.";
 }
 function exportPDF(){
  saveProject();
  const data=getExportData(),safe=safeProjectName();
+ const exportLogo=document.querySelector(".brand-logo")?.src||"";
  const escHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- const sectionHtml=data.sections.map(s=>`<section><h2>${escHtml(s.area)}</h2><p class="hint">${escHtml(s.guidance)}</p><p>${escHtml(s.text||"Não informado")}</p><div class="meta"><b>Responsável:</b> ${escHtml(s.owner||"Não definido")} &nbsp; <b>Status:</b> ${escHtml(s.status)} &nbsp; <b>Prazo:</b> ${escHtml(s.date||"Não definido")}</div>${s.link?`<p><b>Link:</b> ${escHtml(s.link)}</p>`:""}</section>`).join("");
+ const sectionHtml=data.sections.map(s=>`<section><h2>${escHtml(s.area)}</h2><p class="hint">${escHtml(s.guidance)}</p><p>${escHtml(s.text||"Não informado")}</p><div class="meta"><b>Responsável:</b> ${escHtml(s.owner||"Não definido")} &nbsp; <b>Status:</b> ${escHtml(s.status)} &nbsp; <b>Prazo:</b> ${escHtml(formatExportDate(s.date)||"Não definido")}</div>${s.link?`<p><b>Link:</b> ${escHtml(s.link)}</p>`:""}</section>`).join("");
  const riskHtml=data.risks.length?`<h2>Registros de risco</h2>${data.risks.map((r,i)=>`<section><h3>Risco ${i+1}: ${escHtml(r.name||"Sem título")}</h3><p><b>Descrição:</b> ${escHtml(r.description||"—")}</p><p><b>Prevenção:</b> ${escHtml(r.prevention||"—")}</p><p><b>Contingência:</b> ${escHtml(r.contingency||"—")}</p><p><b>Responsável:</b> ${escHtml(r.owner||"—")} &nbsp; <b>Status:</b> ${escHtml(r.status||"Não iniciado")}</p></section>`).join("")}`:"";
  const w=window.open("","_blank");
  if(!w){alert("O navegador bloqueou a janela de impressão. Permita pop-ups para exportar o PDF.");return}
- w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escHtml(current.name)}</title><style>body{font:12px Arial,sans-serif;color:#26384a;margin:28px;line-height:1.5}header{border-bottom:3px solid #2381b3;padding-bottom:14px;margin-bottom:20px}h1{color:#176b9a;font-size:23px;margin:0}h2{color:#5148bd;font-size:15px;margin:0 0 7px}h3{color:#176b9a}section{border:1px solid #dce6ef;border-left:4px solid #2381b3;border-radius:8px;padding:12px 14px;margin:12px 0;break-inside:avoid}.hint,.meta{color:#65758a;font-size:11px}.meta{border-top:1px solid #edf0f4;padding-top:7px}p{margin:5px 0}@media print{body{margin:16mm}button{display:none}}
+ w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escHtml(current.name)}</title><style>body{font:12px Arial,sans-serif;color:#26384a;margin:28px;line-height:1.5}header{border-bottom:3px solid #2381b3;padding-bottom:14px;margin-bottom:20px}.report-brand{display:flex;align-items:center;gap:18px;margin-bottom:14px}.report-brand img{display:block;width:210px;height:auto;max-height:62px;object-fit:contain}.report-brand-title{color:#302b85;font-size:17px;font-weight:800;line-height:1.25}.report-brand-title small{display:block;margin-top:4px;color:#7d82a0;font-size:9px;letter-spacing:1px}h1{color:#176b9a;font-size:23px;margin:0}h2{color:#5148bd;font-size:15px;margin:0 0 7px}h3{color:#176b9a}section{border:1px solid #dce6ef;border-left:4px solid #2381b3;border-radius:8px;padding:12px 14px;margin:12px 0;break-inside:avoid}.hint,.meta{color:#65758a;font-size:11px}.meta{border-top:1px solid #edf0f4;padding-top:7px}p{margin:5px 0}@media print{body{margin:16mm}button{display:none}}
 /* Status com cores semânticas */
 #topics .accordion-meta .status{
  display:inline-flex;align-items:center;justify-content:center;
@@ -1985,7 +2026,7 @@ function exportPDF(){
  .auth-card{padding:18px 13px}
 }
 </style>
-</head><body><header><h1>Canção Nova Projetos</h1><div>${escHtml(current.name)}</div><p><b>Objetivo geral:</b> ${escHtml(current.goal||"Não informado")}</p><p><b>Responsável geral:</b> ${escHtml(current.owner||"Não definido")} &nbsp; <b>Prazo:</b> ${escHtml(current.date||"Não definido")}</p><p><b>Custo estimado:</b> ${money(current.cost)}</p></header>${sectionHtml}${riskHtml}<script>window.onload=()=>window.print();<\/script></body></html>`);
+</head><body><header><div class="report-brand"><img src="${exportLogo}" alt="Canção Nova — Sistema de Comunicação"><div class="report-brand-title">INTEGRAÇÃO DE PROCESSOS<small>PLANEJAMENTO E GESTÃO</small></div></div><h1>Canção Nova Projetos</h1><div>${escHtml(current.name)}</div><p><b>Objetivo geral:</b> ${escHtml(current.goal||"Não informado")}</p><p><b>Responsável geral:</b> ${escHtml(current.owner||"Não definido")} &nbsp; <b>Prazo:</b> ${escHtml(current.date||"Não definido")}</p><p><b>Custo estimado:</b> ${money(current.cost)}</p></header>${sectionHtml}${riskHtml}<script>window.onload=()=>window.print();<\/script></body></html>`);
  w.document.close();
  $("saveMsg").textContent="Documento preparado para impressão. Escolha “Salvar como PDF” no destino da impressão.";
 }
@@ -1997,12 +2038,16 @@ async function exportDOCX(){
   catch(e){alert("Não foi possível carregar o gerador DOCX. Verifique a conexão com a internet e tente novamente.");return}
  }
  if(!window.docx){alert("O gerador DOCX não ficou disponível neste navegador.");return}
- const {Document,Packer,Paragraph,TextRun,HeadingLevel}=window.docx;
+ const {Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun}=window.docx;
+ const logoSource=document.querySelector(".brand-logo")?.src||"";
+ const logoBytes=logoSource.startsWith("data:image/png;base64,")?Uint8Array.from(atob(logoSource.split(",")[1]),c=>c.charCodeAt(0)):null;
  const children=[
+  ...(logoBytes?[new Paragraph({children:[new ImageRun({type:"png",data:logoBytes,transformation:{width:220,height:65}})]})]:[new Paragraph({text:"Canção Nova — Sistema de Comunicação",heading:HeadingLevel.HEADING_1})]),
+  new Paragraph({text:"INTEGRAÇÃO DE PROCESSOS — PLANEJAMENTO E GESTÃO"}),
   new Paragraph({text:"Canção Nova Projetos",heading:HeadingLevel.TITLE}),
   new Paragraph({children:[new TextRun({text:"Projeto: ",bold:true}),new TextRun(current.name)]}),
   new Paragraph({children:[new TextRun({text:"Objetivo geral: ",bold:true}),new TextRun(current.goal||"Não informado")]}),
-  new Paragraph({children:[new TextRun({text:"Responsável geral: ",bold:true}),new TextRun(current.owner||"Não definido"),new TextRun({text:"   Prazo: ",bold:true}),new TextRun(current.date||"Não definido")]}),
+  new Paragraph({children:[new TextRun({text:"Responsável geral: ",bold:true}),new TextRun(current.owner||"Não definido"),new TextRun({text:"   Prazo: ",bold:true}),new TextRun(formatExportDate(current.date)||"Não definido")]}),
   new Paragraph({children:[new TextRun({text:"Custo estimado: ",bold:true}),new TextRun(money(current.cost))]}),
   new Paragraph({text:"Planejamento",heading:HeadingLevel.HEADING_1})
  ];
@@ -2010,7 +2055,7 @@ async function exportDOCX(){
   children.push(new Paragraph({text:s.area,heading:HeadingLevel.HEADING_2}));
   children.push(new Paragraph({text:s.guidance}));
   children.push(new Paragraph({children:[new TextRun({text:"Informações: ",bold:true}),new TextRun(s.text||"Não informado")]}));
-  children.push(new Paragraph({children:[new TextRun({text:"Responsável: ",bold:true}),new TextRun(s.owner||"Não definido"),new TextRun({text:"   Status: ",bold:true}),new TextRun(s.status),new TextRun({text:"   Prazo: ",bold:true}),new TextRun(s.date||"Não definido")]}));
+  children.push(new Paragraph({children:[new TextRun({text:"Responsável: ",bold:true}),new TextRun(s.owner||"Não definido"),new TextRun({text:"   Status: ",bold:true}),new TextRun(s.status),new TextRun({text:"   Prazo: ",bold:true}),new TextRun(formatExportDate(s.date)||"Não definido")]}));
   if(s.link)children.push(new Paragraph({children:[new TextRun({text:"Link: ",bold:true}),new TextRun(s.link)]}));
  });
  if(data.risks.length){

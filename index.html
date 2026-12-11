@@ -225,7 +225,7 @@ button,.btn{min-height:42px;touch-action:manipulation}
 @media(max-width:760px){input,select,textarea{font-size:16px}}
 </style>
 <style id="monday-launch-style">.header-actions .monday-launch{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:9px;padding:8px 13px;font-weight:650;cursor:pointer;background:#eef0f5;color:#344054;font-size:12px;text-decoration:none;white-space:nowrap}.header-actions .monday-launch:hover{background:#e4e8ef}@media(max-width:620px){.header-actions .monday-launch{padding:7px 9px;font-size:11px}}</style><style id="project-id-style">.project-id{display:inline-flex;align-items:center;margin:0 0 8px;padding:4px 8px;border-radius:999px;background:#eef2ff;color:#4b45b8;font-size:10px;font-weight:750;letter-spacing:.04em}</style>
-<style id="project-id-copy-style">.project-id-line{display:flex;align-items:center;gap:7px;margin:0 0 9px}.project-id-line .project-id{margin:0}.project-id-copy{padding:4px 8px!important;border:1px solid #dfe3ff!important;border-radius:8px!important;background:#f4f6ff!important;color:#4b45b8!important;font-size:10px!important;line-height:1.2;box-shadow:none!important}.project-id-copy:hover{background:#e9edff!important}</style>
+<style id="project-id-copy-style">.project-id-line{display:flex;align-items:center;gap:7px;margin:0 0 9px}.project-id-line .project-id-copy{display:inline-flex;align-items:center;margin:0;padding:4px 8px!important;border:0!important;border-radius:999px!important;background:#eef2ff!important;color:#4b45b8!important;font-family:inherit;font-size:10px!important;font-weight:750!important;letter-spacing:.04em;line-height:1.35;cursor:pointer;box-shadow:none!important}.project-id-line .project-id-copy:hover{background:#e2e8ff!important}.project-id-line .project-id-copy:focus-visible{outline:2px solid #6257e8;outline-offset:2px}</style>
 </head>
 <body>
 <header class="app-header">
@@ -470,7 +470,7 @@ function bindGlobalProjectSearch(){
  syncClear();
 }
 
-async function copyProjectCode(value,button){const original=button.textContent;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value)}else{const field=document.createElement("textarea");field.value=value;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("clipboard unavailable")}button.textContent="Copiado";button.setAttribute("aria-label","ID copiado: "+value);setTimeout(()=>{button.textContent=original;button.setAttribute("aria-label","Copiar ID "+value)},1400)}catch(error){window.prompt("Copie o ID do projeto:",value)}}
+async function copyProjectCode(value,button){const original=button.textContent;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value)}else{const field=document.createElement("textarea");field.value=value;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("clipboard unavailable")}button.textContent="Copiado";button.setAttribute("aria-label","Código copiado: "+value);setTimeout(()=>{button.textContent=original;button.setAttribute("aria-label","Copiar código "+value)},1400)}catch(error){window.prompt("Copie o ID do projeto:",value)}}
 function renderHome(){
  let grid=$("projectGrid");
  bindGlobalProjectSearch();grid.innerHTML="";$("empty").classList.toggle("hidden",projects.length>0);
@@ -484,7 +484,7 @@ function renderHome(){
   totalCost+=Number(p.cost||0);
   let el=document.createElement("div");el.className="card project";
   const projectCode=String(p.projectCode||p.id);
-  el.innerHTML=`<div class="project-id-line"><span class="project-id">ID ${esc(projectCode)}</span><button type="button" class="project-id-copy" data-project-id="${esc(projectCode)}" aria-label="Copiar ID ${esc(projectCode)}" title="Copiar ID">Copiar</button></div><h3>${esc(p.name)}</h3><p>${esc(p.goal||"Sem objetivo geral definido.")}</p><div class="project-costline"><span>Custo do projeto</span><strong>${money(p.cost)}</strong></div><div class="bar"><span style="width:${Math.min(100,filled/topics.length*100)}%"></span></div><div class="meta"><span>${filled}/${topics.length} etapas preenchidas</span><span>${done} concluídos</span></div>`;
+  el.innerHTML=`<div class="project-id-line"><button type="button" class="project-id project-id-copy" data-project-id="${esc(projectCode)}" aria-label="Copiar código ${esc(projectCode)}" title="Copiar código">${esc(projectCode)}</button></div><h3>${esc(p.name)}</h3><p>${esc(p.goal||"Sem objetivo geral definido.")}</p><div class="project-costline"><span>Custo do projeto</span><strong>${money(p.cost)}</strong></div><div class="bar"><span style="width:${Math.min(100,filled/topics.length*100)}%"></span></div><div class="meta"><span>${filled}/${topics.length} etapas preenchidas</span><span>${done} concluídos</span></div>`;
   el.querySelector(".project-id-copy").addEventListener("click",event=>{event.stopPropagation();copyProjectCode(projectCode,event.currentTarget)});
   el.onclick=()=>openProject(p.id);grid.appendChild(el)
  });
